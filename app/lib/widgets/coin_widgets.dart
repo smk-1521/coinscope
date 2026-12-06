@@ -64,7 +64,7 @@ class ChangeBadge extends StatelessWidget {
       children: [
         if (icon != null) Icon(icon, color: color, size: 20),
         Text(
-          Formatters.percent(value == null ? null : value.abs(), showSign: false),
+                    Formatters.percent(value?.abs(), showSign: false),
           style: TextStyle(color: color, fontWeight: FontWeight.w600),
         ),
       ],
