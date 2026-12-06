@@ -1,0 +1,16 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+
+linter:
+  rules:
+    avoid_print: true
+    prefer_single_quotes: true
+    prefer_final_locals: true
+    always_declare_return_types: true
+    # const is used where it helps, but not enforced on every literal.
+    prefer_const_constructors: false
+    prefer_const_literals_to_create_immutables: false
+    prefer_const_constructors_in_immutables: false

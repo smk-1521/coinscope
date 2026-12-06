@@ -1,0 +1,16 @@
+# Render Blueprint: deploys the backend as a free web service.
+# Render dashboard -> New -> Blueprint -> pick this repo, then set COINGECKO_API_KEY.
+services:
+  - type: web
+    name: coinscope-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: COINGECKO_API_KEY
+        sync: false
+      - key: NODE_VERSION
+        value: "20"
