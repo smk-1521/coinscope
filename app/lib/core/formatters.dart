@@ -44,9 +44,14 @@ class Formatters {
   /// +2.71% / -3.18%
   static String percent(num? value, {bool showSign = true}) {
     if (value == null) return '—';
+    if (isFlatPercent(value)) return '0.00%'; // avoid "-0.00%"
     final sign = showSign && value > 0 ? '+' : '';
     return '$sign${value.toStringAsFixed(2)}%';
   }
+
+  /// True when a percentage would display as 0.00%, e.g. -0.001.
+  /// Such tiny moves are shown as "no change", not as up or down.
+  static bool isFlatPercent(num? value) => value == null || value.abs() < 0.005;
 
   static const List<(double, String)> _units = [
     (1e12, 'T'),

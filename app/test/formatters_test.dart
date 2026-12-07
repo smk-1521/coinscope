@@ -34,5 +34,13 @@ void main() {
       expect(Formatters.percent(-3.18), '-3.18%');
       expect(Formatters.percent(2.7, showSign: false), '2.70%');
     });
+
+    test('tiny changes count as no change', () {
+      expect(Formatters.percent(-0.001), '0.00%');
+      expect(Formatters.percent(0.004), '0.00%');
+      expect(Formatters.isFlatPercent(-0.001), isTrue);
+      expect(Formatters.isFlatPercent(0.01), isFalse);
+      expect(Formatters.isFlatPercent(-0.006), isFalse);
+    });
   });
 }

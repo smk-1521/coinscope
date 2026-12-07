@@ -54,8 +54,9 @@ class ChangeBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = AppColors.forChange(context, change);
-    final value = change;
+    // A change that rounds to 0.00% is shown grey with no arrow.
+    final value = Formatters.isFlatPercent(change) ? 0.0 : change;
+    final color = AppColors.forChange(context, value);
     final icon = value == null || value == 0
         ? null
         : (value > 0 ? Icons.arrow_drop_up_rounded : Icons.arrow_drop_down_rounded);
@@ -64,7 +65,7 @@ class ChangeBadge extends StatelessWidget {
       children: [
         if (icon != null) Icon(icon, color: color, size: 20),
         Text(
-                    Formatters.percent(value?.abs(), showSign: false),
+          Formatters.percent(value?.abs(), showSign: false),
           style: TextStyle(color: color, fontWeight: FontWeight.w600),
         ),
       ],
