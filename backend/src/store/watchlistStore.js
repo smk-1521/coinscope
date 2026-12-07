@@ -1,32 +1,43 @@
 /**
- * Watchlist kept in a JSON file: { "ids": ["bitcoin", "ethereum"] }.
- * Enough for a single-user demo; swap for SQLite/Postgres to add accounts.
- * Writes go to a temp file first and are then renamed, so a crash
- * mid-write cannot leave a half-written file behind.
+ * Watchlists kept in a JSON file, one list per device:
+ *   { "devices": { "<device id>": ["bitcoin", "ethereum"] } }
+ *
+ * The app has no login, so each install creates a random device id and sends
+ * it with every request. That keeps one person's stars separate from
+ * another's. Swap this file for SQLite/Postgres to add real accounts.
+ *
+ * Writes go to a temp file first and are then renamed, so a crash mid-write
+ * cannot leave a half-written file behind.
  */
 const fs = require('fs/promises');
 const path = require('path');
 
+const MAX_DEVICES = 10000;
+const MAX_COINS_PER_DEVICE = 200;
+
 function createWatchlistStore(filePath) {
-  let ids = null; // loaded lazily
+  let devices = null; // Map<deviceId, string[]>, loaded lazily
   let queue = Promise.resolve(); // serialises writes
 
   async function load() {
-    if (ids) return ids;
+    if (devices) return devices;
+    devices = new Map();
     try {
       const parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
-      ids = Array.isArray(parsed.ids) ? parsed.ids.filter((x) => typeof x === 'string') : [];
+      const stored = parsed && typeof parsed.devices === 'object' ? parsed.devices : {};
+      for (const [id, ids] of Object.entries(stored)) {
+        if (Array.isArray(ids)) devices.set(id, ids.filter((x) => typeof x === 'string'));
+      }
     } catch (err) {
       if (err.code !== 'ENOENT') console.warn(`[watchlist] could not read ${filePath}: ${err.message}`);
-      ids = [];
     }
-    return ids;
+    return devices;
   }
 
   async function persist() {
     await fs.mkdir(path.dirname(filePath), { recursive: true });
     const tmp = `${filePath}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify({ ids }, null, 2));
+    await fs.writeFile(tmp, JSON.stringify({ devices: Object.fromEntries(devices) }, null, 2));
     await fs.rename(tmp, filePath);
   }
 
@@ -37,32 +48,40 @@ function createWatchlistStore(filePath) {
   }
 
   return {
-    async list() {
-      return [...(await load())];
+    async list(deviceId) {
+      await load();
+      return [...(devices.get(deviceId) || [])];
     },
-    add(id) {
+
+    /** Returns { ids, added }, or { ids, added: false, full: true } at the limits. */
+    add(deviceId, coinId) {
       return serialised(async () => {
         await load();
-        const added = !ids.includes(id);
-        if (added) {
-          ids.push(id);
-          await persist();
+        const ids = devices.get(deviceId) || [];
+        if (ids.includes(coinId)) return { ids: [...ids], added: false };
+        const newDevice = !devices.has(deviceId);
+        if (ids.length >= MAX_COINS_PER_DEVICE || (newDevice && devices.size >= MAX_DEVICES)) {
+          return { ids: [...ids], added: false, full: true };
         }
-        return { ids: [...ids], added };
+        devices.set(deviceId, [...ids, coinId]);
+        await persist();
+        return { ids: [...devices.get(deviceId)], added: true };
       });
     },
-    remove(id) {
+
+    remove(deviceId, coinId) {
       return serialised(async () => {
         await load();
-        const removed = ids.includes(id);
-        if (removed) {
-          ids = ids.filter((x) => x !== id);
-          await persist();
-        }
-        return { ids: [...ids], removed };
+        const ids = devices.get(deviceId) || [];
+        if (!ids.includes(coinId)) return { ids: [...ids], removed: false };
+        const remaining = ids.filter((x) => x !== coinId);
+        if (remaining.length) devices.set(deviceId, remaining);
+        else devices.delete(deviceId);
+        await persist();
+        return { ids: remaining, removed: true };
       });
     },
   };
 }
 
-module.exports = { createWatchlistStore };
+module.exports = { createWatchlistStore, MAX_COINS_PER_DEVICE };

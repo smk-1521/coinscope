@@ -72,10 +72,12 @@ async function start({ fetchImpl, useMockData = false }) {
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 }
 
-async function api(method, url, body) {
+async function api(method, url, body, { device = 'test-device-1' } = {}) {
+  const headers = body ? { 'content-type': 'application/json' } : {};
+  if (device) headers['x-device-id'] = device;
   const res = await fetch(baseUrl + url, {
     method,
-    headers: body ? { 'content-type': 'application/json' } : {},
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   return { status: res.status, body: await res.json() };
@@ -266,7 +268,31 @@ test('watchlist: add, list with market data, ignore duplicates, remove, persist'
   assert.equal((await api('DELETE', '/api/watchlist/ethereum')).status, 200);
 
   const onDisk = JSON.parse(fs.readFileSync(path.join(tmpDir, 'watchlist.json'), 'utf8'));
-  assert.deepEqual(onDisk.ids, ['bitcoin']);
+  assert.deepEqual(onDisk.devices['test-device-1'], ['bitcoin']);
+});
+
+test('watchlist: each device has its own list, and the device id is required', async () => {
+  await start({ fetchImpl: failingFetch });
+
+  await api('POST', '/api/watchlist', { id: 'bitcoin' }, { device: 'phone-aaaa-1111' });
+  await api('POST', '/api/watchlist', { id: 'ethereum' }, { device: 'phone-bbbb-2222' });
+
+  const a = await api('GET', '/api/watchlist', undefined, { device: 'phone-aaaa-1111' });
+  const b = await api('GET', '/api/watchlist', undefined, { device: 'phone-bbbb-2222' });
+  assert.deepEqual(a.body.data.ids, ['bitcoin']);
+  assert.deepEqual(b.body.data.ids, ['ethereum']);
+
+  const missing = await api('GET', '/api/watchlist', undefined, { device: null });
+  assert.equal(missing.status, 400);
+  const bad = await api('GET', '/api/watchlist', undefined, { device: 'bad id!' });
+  assert.equal(bad.status, 400);
+});
+
+test('root route describes the API', async () => {
+  await start({ fetchImpl: failingFetch });
+  const res = await api('GET', '/');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.name, 'Coinscope API');
 });
 
 test('USE_MOCK_DATA mode never calls CoinGecko', async () => {

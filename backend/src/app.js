@@ -14,6 +14,21 @@ function createApp({ marketService, watchlistStore }) {
   app.use(cors());
   app.use(express.json({ limit: '10kb' }));
 
+  app.get('/', (req, res) =>
+    res.json({
+      name: 'Coinscope API',
+      status: 'ok',
+      endpoints: [
+        'GET /health',
+        'GET /api/coins?page=1&perPage=100',
+        'GET /api/coins/:id',
+        'GET /api/coins/:id/chart?days=7',
+        'GET /api/global',
+        'GET|POST /api/watchlist (header X-Device-Id)',
+        'DELETE /api/watchlist/:id (header X-Device-Id)',
+      ],
+    }),
+  );
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
   app.use('/api/coins', coinsRouter(marketService));

@@ -9,6 +9,15 @@ function parseCoinId(value) {
   return id;
 }
 
+// Random id the app generates once per install, e.g. a 32-character hex string.
+const DEVICE_ID = /^[A-Za-z0-9_-]{8,64}$/;
+
+function parseDeviceId(value) {
+  const id = String(value || '').trim();
+  if (!DEVICE_ID.test(id)) throw new HttpError(400, 'Missing or invalid X-Device-Id header');
+  return id;
+}
+
 function parsePositiveInt(value, fallback, { name, max }) {
   if (value === undefined || value === '') return fallback;
   const n = Number(value);
@@ -18,4 +27,4 @@ function parsePositiveInt(value, fallback, { name, max }) {
   return n;
 }
 
-module.exports = { parseCoinId, parsePositiveInt };
+module.exports = { parseCoinId, parseDeviceId, parsePositiveInt };
