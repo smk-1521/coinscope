@@ -13,17 +13,21 @@ import 'state/watchlist_provider.dart';
 /// Wires the layers together:
 ///   screens -> providers (state) -> CoinRepository -> ApiClient (Dio) -> backend
 class CoinscopeApp extends StatelessWidget {
-  const CoinscopeApp({super.key, this.repository});
+  const CoinscopeApp({super.key, this.repository, this.deviceId});
 
   /// Tests can pass a fake repository; the real app uses the backend.
   final CoinRepository? repository;
+
+  /// Sent to the backend so each install has its own watchlist.
+  final String? deviceId;
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
         Provider<CoinRepository>(
-          create: (_) => repository ?? ApiCoinRepository(ApiClient()),
+          create: (_) =>
+              repository ?? ApiCoinRepository(ApiClient(deviceId: deviceId)),
         ),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(

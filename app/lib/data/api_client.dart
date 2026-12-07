@@ -47,15 +47,18 @@ class ApiException implements Exception {
 
 /// HTTP layer: knows the base URL and turns network errors into [ApiException].
 class ApiClient {
-  ApiClient({Dio? dio, String? baseUrl})
+  ApiClient({Dio? dio, String? baseUrl, String? deviceId})
     : _dio =
           dio ??
           Dio(
             BaseOptions(
               baseUrl: baseUrl ?? AppConfig.apiBaseUrl,
-              connectTimeout: const Duration(seconds: 8),
-              receiveTimeout: const Duration(seconds: 15),
+              // The free Render server sleeps when idle and needs up to about
+              // a minute to wake up, so allow a long first response.
+              connectTimeout: const Duration(seconds: 30),
+              receiveTimeout: const Duration(seconds: 75),
               responseType: ResponseType.json,
+              headers: {if (deviceId != null) 'X-Device-Id': deviceId},
             ),
           );
 

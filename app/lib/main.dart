@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'core/device_id.dart';
 
-void main() {
-  runApp(const CoinscopeApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final deviceId = await DeviceId.load();
+  runApp(CoinscopeApp(deviceId: deviceId));
 }

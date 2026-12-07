@@ -2,6 +2,8 @@
 
 A cryptocurrency market tracker: a **Flutter** app (Provider) backed by a small **Node.js / Express** API that sits between the app and [CoinGecko](https://www.coingecko.com/en/api).
 
+**Live backend:** https://coinscope-api-l5g1.onrender.com (Render free tier; the first request after a quiet period can take up to a minute while the server wakes up).
+
 | Markets | Coin detail | Stats | Watchlist |
 |---|---|---|---|
 | _screenshot_ | _screenshot_ | _screenshot_ | _screenshot_ |
@@ -17,7 +19,7 @@ A cryptocurrency market tracker: a **Flutter** app (Provider) backed by a small 
   - Pull to refresh
 - **Coin detail**: price, 24h change, interactive chart (1D / 7D / 30D / 1Y, drag to see price and time), statistics grid (market cap, volume, 24h high/low, circulating / total / max supply, all-time high) and description
 - **Stats**: total market cap and its 24h change, 24h volume, BTC/ETH dominance bar, number of active coins and exchanges
-- **Watchlist**: star any coin from the list or the detail screen; saved on the backend
+- **Watchlist**: star any coin from the list or the detail screen; saved on the backend, separately for each device
 - Every screen has **loading**, **error with Retry**, and **empty** states
 - A banner tells the user when they are seeing saved or sample data instead of live prices
 - Light and dark theme
@@ -60,6 +62,7 @@ CoinRepository  ── Dio ──HTTP──▶ CoinGecko client ──HTTPS + AP
 ### Notable decisions
 
 - **Search, filter and sort run on the device.** The 100 coins arrive once; filtering them locally is instant and costs no API calls.
+- **A watchlist per device, without a login.** On first launch the app creates a random id (stored with `shared_preferences`) and sends it as an `X-Device-Id` header. The backend keeps one list per id, so two people testing the app don't see each other's stars. The id identifies the install, not the person; real accounts would replace it.
 - **Optimistic watchlist.** Tapping the star updates the UI immediately, then calls the server. If the call fails, only that coin's change is undone (back in the same position) and a SnackBar explains why. Double taps while a request is pending are ignored.
 - **Pull-to-refresh keeps the old data on screen** if the refresh fails, and shows the error in a SnackBar instead of replacing the list with an error page.
 - **The detail screen loads info and chart separately.** A slow or failed chart doesn't block the price and statistics, and the chart has its own Retry. Chart ranges already loaded are kept, so switching back is instant.
@@ -84,7 +87,7 @@ coinscope/
 │   │   ├── store/watchlistStore.js
 │   │   ├── middleware/errors.js
 │   │   └── data/mock/             # sample markets.json, global.json
-│   └── test/api.test.js           # 12 tests (node:test)
+│   └── test/api.test.js           # 14 tests (node:test)
 ├── app/
 │   ├── lib/
 │   │   ├── main.dart, app.dart    # providers wired here
@@ -115,7 +118,7 @@ cp .env.example .env        # Windows: copy .env.example .env
 # put your key in .env: COINGECKO_API_KEY=...
 npm install
 npm start                   # http://localhost:3000
-npm test                    # 12 tests
+npm test                    # 14 tests
 ```
 
 Set `USE_MOCK_DATA=true` in `.env` to run fully offline with sample data.
@@ -134,14 +137,13 @@ flutter test
 flutter run
 ```
 
-Which backend address the app uses:
+By default the app uses the **deployed backend** above, so it works on any network without running anything locally. To use a backend running on your own computer instead:
 
-| Where the app runs | Backend URL |
+| Where the app runs | Command |
 |---|---|
-| Android emulator | `http://10.0.2.2:3000` (default) |
-| iOS simulator | `http://localhost:3000` (default) |
-| Real phone on the same Wi-Fi | `flutter run --dart-define=API_BASE_URL=http://<your-laptop-ip>:3000` |
-| Deployed backend | `flutter build apk --release --dart-define=API_BASE_URL=https://<your-app>.onrender.com` |
+| Android emulator | `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000` |
+| iOS simulator | `flutter run --dart-define=API_BASE_URL=http://localhost:3000` |
+| Real phone on the same Wi-Fi | `flutter run --dart-define=API_BASE_URL=http://<your-computer-ip>:3000` |
 
 ## API
 
@@ -149,14 +151,17 @@ All responses are `{ "data": ..., "meta": { "source": "live|cache|stale|mock", .
 
 | Method | Path | Description |
 |---|---|---|
+| GET | `/` | API name and list of endpoints |
 | GET | `/health` | Health check |
 | GET | `/api/coins?page=1&perPage=100` | Market list (perPage ≤ 250) |
 | GET | `/api/coins/:id` | Coin detail |
 | GET | `/api/coins/:id/chart?days=7` | Price history; `days` = 1, 7, 30, 90 or 365 |
 | GET | `/api/global` | Global market stats |
-| GET | `/api/watchlist?expand=1` | Starred ids (plus market data with `expand`) |
+| GET | `/api/watchlist?expand=1` | This device's starred ids (plus market data with `expand`) |
 | POST | `/api/watchlist` | Body `{ "id": "bitcoin" }`; 201 if added, 200 if already there |
 | DELETE | `/api/watchlist/:id` | Remove (idempotent) |
+
+Watchlist requests need an `X-Device-Id` header (8–64 letters, digits, `-` or `_`); the app sends it automatically.
 
 Inputs are validated: coin ids must look like CoinGecko ids (`a-z`, `0-9`, `-`), numbers must be in range, and bad requests get a 400.
 
@@ -165,19 +170,19 @@ Inputs are validated: coin ids must look like CoinGecko ids (`a-z`, `0-9`, `-`),
 1. Push this repo to GitHub.
 2. In Render: **New → Blueprint** → choose the repo (it reads `render.yaml`).
 3. Set `COINGECKO_API_KEY` in the service's environment.
-4. Build the APK against the deployed URL (see the table above) and attach it to a GitHub Release.
+4. Put the service's URL in `app/lib/core/config.dart` (`deployedBaseUrl`), then build the APK with `flutter build apk --release` and attach it to a GitHub Release.
 
 Note: Render's free tier sleeps after inactivity (the first request takes a few seconds) and its disk is not permanent, so the file-based watchlist resets on redeploy.
 
 ## Testing
 
-- **Backend** (`npm test`): normalisation, API key header, caching, shared in-flight requests, stale fallback, sample-data fallback, 404 vs 503, input validation, watchlist persistence. CoinGecko is replaced by a fake `fetch`, so tests run offline.
-- **App** (`flutter test`): number formatting, JSON parsing, markets search/filter/sort/refresh, watchlist optimistic update and rollback, and widget tests for the list, search, star button and error/Retry flow.
+- **Backend** (`npm test`): normalisation, API key header, caching, shared in-flight requests, stale fallback, sample-data fallback, 404 vs 503, input validation, per-device watchlists and persistence. CoinGecko is replaced by a fake `fetch`, so tests run offline.
+- **App** (`flutter test`): number formatting, JSON parsing, device id generation, markets search/filter/sort/refresh, watchlist optimistic update and rollback, and widget tests for the list, search, star button and error/Retry flow.
 
 ## What I'd improve with more time
 
 - Pagination / infinite scroll beyond the top 100
-- User accounts, with the watchlist in a database (SQLite or Postgres) instead of a JSON file
+- User accounts, with the watchlist in a database (SQLite or Postgres) instead of a JSON file (Render's free disk is temporary, so watchlists reset when the server redeploys)
 - Offline cache on the device (e.g. Hive) so the app opens with the last prices
 - Live price updates (WebSocket or periodic refresh while a screen is visible)
 - Currency selector (USD / INR / EUR)

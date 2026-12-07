@@ -99,7 +99,9 @@ class _MarketsScreenState extends State<MarketsScreen> {
   Widget _buildBody(MarketsProvider markets) {
     return switch (markets.status) {
       ViewStatus.initial ||
-      ViewStatus.loading => const LoadingView(message: 'Loading markets…'),
+      ViewStatus.loading => const LoadingView(
+        message: 'Loading markets…\nThe first load can take up to a minute.',
+      ),
       ViewStatus.error => ErrorView(
         message: markets.errorMessage ?? 'Could not load markets.',
         onRetry: markets.load,
