@@ -6,9 +6,9 @@ A cryptocurrency market tracker: a **Flutter** app (Provider) backed by a small 
 
 | Markets | Coin detail | Stats | Watchlist |
 |---|---|---|---|
-| _screenshot_ | _screenshot_ | _screenshot_ | _screenshot_ |
+| <img src="docs/screenshots/markets.jpg" width="200"> | <img src="docs/screenshots/detail.jpg" width="200"> | <img src="docs/screenshots/stats.jpg" width="200"> | <img src="docs/screenshots/watchlist.jpg" width="200"> |
 
-<!-- Replace the placeholders above with images from docs/screenshots/ -->
+**Download the app:** [latest APK from Releases](https://github.com/smk-1521/coinscope/releases/latest)
 
 ## Features
 
